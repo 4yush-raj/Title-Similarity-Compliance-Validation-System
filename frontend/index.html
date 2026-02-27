@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PRGI Title Uniqueness AI</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg: #0f172a;
+            /* UPDATED: Chocolate Grey background with 85% opacity */
+            --card-bg: rgba(45, 42, 40, 0.85); 
+        }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+
+            /* YOUR BACKGROUND IMAGE */
+            background-image: url("file:///C:/Users/Ayush Raj/Downloads/Hoja antigua.jpg");
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        /* Dark overlay to ensure text readability against the paper background */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: -1;
+        }
+
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 28px;
+            padding: 40px;
+            width: 90%;
+            max-width: 900px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            transition: transform 0.1s ease-out;
+            transform-style: preserve-3d;
+        }
+
+        /* SCANNING LINE EFFECT */
+        .scan-line {
+            display: none;
+            position: absolute;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(to right, transparent, gold, transparent);
+            box-shadow: 0 0 20px gold;
+            z-index: 10;
+            left: 0;
+            animation: scanMove 2s linear infinite;
+        }
+
+        @keyframes scanMove { 0% { top: 0%; } 100% { top: 100%; } }
+
+        /* SKELETON LOADING */
+        .skeleton-container { display: none; margin-top: 20px; }
+        .skeleton {
+            height: 60px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            margin-bottom: 15px;
+            position: relative;
+            overflow: hidden;
+        }
+        .skeleton::after {
+            content: "";
+            position: absolute;
+            top: 0; right: 0; bottom: 0; left: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+        /* CONTENT STYLES */
+        .header-section { text-align: center; margin-bottom: 30px; }
+        .search-group { display: flex; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.1); }
+        input { flex: 1; background: transparent; border: none; color: white; padding: 10px 20px; font-size: 1.1rem; outline: none; }
+        .btn-verify { background: var(--primary); color: white; border: none; padding: 12px 30px; border-radius: 14px; font-weight: 700; cursor: pointer; transition: 0.3s; }
+        .btn-verify:hover { transform: scale(1.05); box-shadow: 0 0 15px var(--primary); }
+
+        /* RESULTS AREA */
+        #results-area { display: none; grid-template-columns: 1fr 1.5fr; gap: 30px; margin-top: 40px; }
+        .score-circle { width: 180px; height: 180px; border-radius: 50%; background: conic-gradient(var(--danger) 0%, #1e293b 0%); display: flex; justify-content: center; align-items: center; margin: 0 auto; position: relative; }
+        .score-circle::after { content: attr(data-score); position: absolute; width: 145px; height: 145px; background: #2d2a28; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 2.5rem; font-weight: 800; }
+
+        .check-item { 
+            background: rgba(255,255,255,0.03); 
+            padding: 16px; border-radius: 12px; 
+            margin-bottom: 12px; display: flex; 
+            justify-content: space-between; 
+            border-left: 4px solid var(--primary); 
+            opacity: 0; transform: translateX(20px); 
+            transition: 0.4s ease; 
+        }
+        .check-item.reveal { opacity: 1; transform: translateX(0); }
+        .check-item.fail { border-left-color: var(--danger); }
+        .check-item:hover { background: rgba(255,255,255,0.08); transform: translateX(10px); }
+    </style>
+</head>
+<body>
+
+<div class="glass-card" id="mainCard">
+    <div class="scan-line" id="scanner"></div>
+    
+    <div class="header-section">
+        <h1 style="font-size: 60px; color: #FFD700; text-decoration: underline; text-decoration-color: #8B0000; text-decoration-thickness: 5px; margin-bottom: 15px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);font-family: space grotesk;">PRGI Title Verifier</h1>
+        <p style="color: #c5ceda">Scanning database of 160,000+ records...</p>
+        
+        <div class="search-group">
+            <input type="text" id="titleInput" placeholder="Enter title (e.g., Namaskar)">
+            <button class="btn-verify" onclick="startAnalysis()">Analyze Now</button>
+        </div>
+    </div>
+
+    <div id="loading-skeletons" class="skeleton-container">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+    </div>
+
+    <div id="results-area">
+        <div style="text-align: center;">
+            <div class="score-circle" id="gauge" data-score="0%"></div>
+            <div style="margin-top:20px; color: #ff6b6b; font-weight:bold; letter-spacing: 1px;">ANALYZING...</div>
+        </div>
+
+        <div class="checklist" id="checkList">
+            <!-- Results will be populated here dynamically -->
+        </div>
+    </div>
+</div>
+
+<script>
+    const BACKEND_URL = "http://127.0.0.1:8000"; // Update this if backend runs on different host/port
+
+    async function startAnalysis() {
+        const input = document.getElementById('titleInput').value.trim();
+        if (!input) {
+            alert("Please enter a title");
+            return;
+        }
+
+        // Show loading state
+        document.getElementById('results-area').style.display = 'none';
+        document.getElementById('loading-skeletons').style.display = 'block';
+        document.getElementById('scanner').style.display = 'block';
+
+        try {
+            const response = await fetch(`${BACKEND_URL}/verify`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ title: input })
+            });
+
+            if (!response.ok) {
+                throw new Error(`Server error: ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            // Hide loading and show results
+            document.getElementById('loading-skeletons').style.display = 'none';
+            document.getElementById('scanner').style.display = 'none';
+            document.getElementById('results-area').style.display = 'grid';
+
+            updateUI(data, input);
+            runAnimations();
+
+        } catch (error) {
+            console.error("Error:", error);
+            document.getElementById('loading-skeletons').style.display = 'none';
+            document.getElementById('scanner').style.display = 'none';
+            alert(`Backend connection failed! Make sure the server is running on ${BACKEND_URL}\n\nError: ${error.message}`);
+        }
+    }
+
+    function updateUI(data, title) {
+        const status = data.status || "UNKNOWN";
+        const reason = data.reason || "No information";
+        const probability = data.probability || 0;
+        
+        // Update gauge/score circle
+        const gauge = document.getElementById('gauge');
+        gauge.setAttribute('data-score', probability + '%');
+        
+        // Set color based on status
+        if (status === "ACCEPTED" || status === "ACCEPTABLE") {
+            gauge.style.background = `conic-gradient(var(--success) ${probability}%, #1e293b 0%)`;
+        } else {
+            gauge.style.background = `conic-gradient(var(--danger) ${probability}%, #1e293b 0%)`;
+        }
+        
+        // Update status message
+        const statusDiv = document.querySelector('[style*="color: #ff6b6b"]');
+        if (statusDiv) {
+            if (status === "REJECTED") {
+                statusDiv.textContent = "⚠️ HIGH CONFLICT RISK";
+                statusDiv.style.color = "#ff6b6b";
+            } else {
+                statusDiv.textContent = "✅ SAFE TO USE";
+                statusDiv.style.color = "#10b981";
+            }
+        }
+        
+        // Update checklist
+        const checkList = document.getElementById('checkList');
+        checkList.innerHTML = '';
+        
+        // Add status check
+        const statusItem = document.createElement('div');
+        statusItem.className = `check-item ${status === "REJECTED" ? "fail" : ""}`;
+        statusItem.style.borderLeftColor = status === "REJECTED" ? "var(--danger)" : "var(--success)";
+        statusItem.innerHTML = `
+            <span style="color: white;"><strong>Verification:</strong> ${status}</span>
+            <span style="color: ${status === "REJECTED" ? "var(--danger)" : "var(--success)"}">${probability}%</span>
+        `;
+        checkList.appendChild(statusItem);
+        
+        // Add reason check
+        const reasonItem = document.createElement('div');
+        reasonItem.className = `check-item ${status === "REJECTED" ? "fail" : ""}`;
+        reasonItem.style.borderLeftColor = status === "REJECTED" ? "var(--danger)" : "var(--success)";
+        reasonItem.innerHTML = `
+            <span style="color: white;"><strong>Details:</strong> ${reason}</span>
+            <span style="color: ${status === "REJECTED" ? "var(--danger)" : "var(--success)"}">${status === "REJECTED" ? "Failed" : "Passed"}</span>
+        `;
+        checkList.appendChild(reasonItem);
+    }
+
+    // Allow Enter key to submit
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('titleInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') startAnalysis();
+        });
+    });
+
+    function runAnimations() {
+        const gauge = document.getElementById('gauge');
+        let current = 0;
+        const target = parseInt(gauge.getAttribute('data-score'));
+        const interval = setInterval(() => {
+            if(current >= target) {
+                clearInterval(interval);
+            } else {
+                current++;
+                gauge.setAttribute('data-score', current + '%');
+            }
+        }, 20);
+
+        document.querySelectorAll('.check-item').forEach((item, i) => {
+            setTimeout(() => item.classList.add('reveal'), i * 300);
+        });
+    }
+
+    const card = document.getElementById('mainCard');
+    document.addEventListener('mousemove', (e) => {
+        let xAxis = (window.innerWidth / 2 - e.pageX) / 45;
+        let yAxis = (window.innerHeight / 2 - e.pageY) / 45;
+        card.style.transform = `rotateY(${xAxis}deg) rotateX(${yAxis}deg)`;
+    });
+</script>
+</body>
+</html>
